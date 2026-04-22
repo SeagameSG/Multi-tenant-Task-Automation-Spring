@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:rmtae;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+app:
+  security:
+    jwt-secret: 01234567890123456789012345678901
+    webhook-secret: test-secret
+  dispatch:
+    redis-enabled: false
+    max-fan-out-per-trigger: 10
+

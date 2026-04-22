@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automation Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; color: #1f2937; }
+        h1, h2 { margin-bottom: 8px; }
+        .muted { color: #6b7280; margin-top: 0; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0; }
+        .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; background: #f9fafb; }
+        .card .label { font-size: 12px; color: #6b7280; text-transform: uppercase; }
+        .card .value { font-size: 24px; margin-top: 4px; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border-bottom: 1px solid #e5e7eb; text-align: left; padding: 8px 6px; font-size: 14px; }
+        th { background: #f3f4f6; }
+        .section { margin-top: 28px; }
+        .top-actions { margin-top: 14px; margin-bottom: 6px; }
+        .button { display: inline-block; background: #2563eb; color: #ffffff; text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
+        .banner { margin-top: 14px; padding: 10px 12px; border: 1px solid #bbf7d0; background: #f0fdf4; color: #166534; border-radius: 6px; }
+    </style>
+</head>
+<body>
+<h1>Automation Dashboard</h1>
+<p class="muted" th:text="'Tenant: ' + ${view.tenantId}">Tenant: demo</p>
+<div class="top-actions">
+    <a class="button" th:href="@{/dashboard/workflows/new}">Create Workflow</a>
+</div>
+<div class="banner" th:if="${created}">
+    Workflow created successfully.
+</div>
+
+<div class="cards">
+    <div class="card">
+        <div class="label">Workflows</div>
+        <div class="value" th:text="${view.workflowCount}">0</div>
+    </div>
+    <div class="card">
+        <div class="label">Recent Executions</div>
+        <div class="value" th:text="${view.recentExecutions}">0</div>
+    </div>
+    <div class="card">
+        <div class="label">Queued</div>
+        <div class="value" th:text="${view.queuedCount}">0</div>
+    </div>
+    <div class="card">
+        <div class="label">Running</div>
+        <div class="value" th:text="${view.runningCount}">0</div>
+    </div>
+    <div class="card">
+        <div class="label">Success</div>
+        <div class="value" th:text="${view.successCount}">0</div>
+    </div>
+    <div class="card">
+        <div class="label">Failed</div>
+        <div class="value" th:text="${view.failedCount}">0</div>
+    </div>
+    <div class="card">
+        <div class="label">Failure Rate</div>
+        <div class="value" th:text="${#numbers.formatDecimal(view.failureRatePercent, 1, 2)} + '%'">0.00%</div>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Workflows</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Webhook Path</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Enabled</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${#lists.isEmpty(view.workflows)}">
+            <td colspan="6">No workflows found for this tenant.</td>
+        </tr>
+        <tr th:each="workflow : ${view.workflows}">
+            <td th:text="${workflow.id}">1</td>
+            <td th:text="${workflow.name}">Name</td>
+            <td th:text="${workflow.webhookPath}">path</td>
+            <td th:text="${workflow.actionType}">EMAIL</td>
+            <td th:text="${workflow.actionTarget}">target@example.com</td>
+            <td th:text="${workflow.enabled}">true</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="section">
+    <h2>Latest Executions</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Workflow ID</th>
+            <th>Status</th>
+            <th>Created At</th>
+            <th>Finished At</th>
+            <th>Error</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${#lists.isEmpty(view.executions)}">
+            <td colspan="6">No execution history yet.</td>
+        </tr>
+        <tr th:each="execution : ${view.executions}">
+            <td th:text="${execution.id}">1</td>
+            <td th:text="${execution.workflowId}">1</td>
+            <td th:text="${execution.status}">SUCCESS</td>
+            <td th:text="${execution.createdAt}">created</td>
+            <td th:text="${execution.finishedAt}">finished</td>
+            <td th:text="${execution.errorMessage}">-</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>
+

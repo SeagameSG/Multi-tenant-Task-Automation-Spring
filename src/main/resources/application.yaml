@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: RMTask_Automation_Engine
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:mydatabase}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:myuser}
+    password: ${DB_PASSWORD:secret}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
+app:
+  security:
+    jwt-secret: ${JWT_SECRET:01234567890123456789012345678901}
+    webhook-secret: ${WEBHOOK_SECRET:}
+  dispatch:
+    redis-enabled: ${DISPATCH_REDIS_ENABLED:true}
+    redis-topic: automation.jobs
+    max-fan-out-per-trigger: ${DISPATCH_MAX_FANOUT:200}
