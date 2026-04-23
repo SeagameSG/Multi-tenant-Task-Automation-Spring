@@ -32,16 +32,12 @@ The current version focuses on backend architecture and operational visibility:
 - `GET /dashboard/workflows/new`: workflow creation form
 - `POST /dashboard/workflows`: validated workflow creation in current tenant context
 
-The UI is intentionally minimal so the project remains centered on backend correctness and system behavior.
-
-## Security baseline (Option A)
+## Security baseline
 
 - `/api/**` and `/dashboard/**` are JWT-protected (resource server mode)
 - Tenant context for protected routes comes from JWT claim `tenant_id`
 - Header-based tenant fallback is accepted only for `/webhooks/**`
 - Public webhooks can be guarded with optional shared secret `X-Webhook-Secret`
-
-This baseline is intentionally pragmatic: simple to operate, easy to explain in interviews, and ready for stronger controls later (signatures, replay protection, rate limits).
 
 ## Engineering decisions that matter
 
