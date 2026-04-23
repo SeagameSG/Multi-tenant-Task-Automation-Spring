@@ -1,104 +1,75 @@
 # Real-time Multi-tenant Task Automation Engine
 
-A mini Zapier-like automation backend focused on practical SaaS engineering problems that recruiters care about: **concurrency**, **tenant isolation**, and **operational resilience**.
+This project is a compact automation platform inspired by Zapier, designed to show how to build a multi-tenant backend that stays safe under concurrency and partial infrastructure failures.
 
+## Project scope
 
-## What is implemented
+The current version focuses on backend architecture and operational visibility:
 
-- Multi-tenant workflow model with strict `tenant_id` ownership.
-- OAuth2/JWT protected API and dashboard routes (`/api/**`, `/dashboard/**`).
-- Ingest endpoint for webhooks (`POST /webhooks/{tenantId}/{webhookPath}`).
-- Optional webhook shared-secret check via `X-Webhook-Secret`.
-- Spring Integration dispatch pipeline.
-- Redis Pub/Sub dispatch + local async fallback.
-- Execution lifecycle persisted in DB (`QUEUED -> RUNNING -> SUCCESS/FAILED`).
-- Built-in Thymeleaf UI for operations visibility and workflow creation.
+- Tenant-owned workflows (`tenant_id` is enforced across reads and writes)
+- Protected API and dashboard routes with JWT-based auth
+- Webhook ingestion endpoint for external trigger events
+- Spring Integration-based dispatch handoff
+- Redis Pub/Sub dispatch with local async fallback
+- Execution tracking with lifecycle state (`QUEUED`, `RUNNING`, `SUCCESS`, `FAILED`)
+- Built-in Thymeleaf dashboard for quick tenant-level monitoring and workflow creation
 
-## Architecture flow
+## End-to-end execution path
 
-1. Webhook request arrives at `/webhooks/{tenantId}/{webhookPath}`.
-2. Tenant-scoped workflows are loaded by webhook path.
-3. Matching workflows are sent to Integration input channel.
-4. Dispatch service persists execution as `QUEUED`.
-5. Job is published to Redis topic (or processed locally on fallback).
-6. Worker atomically transitions state (`QUEUED -> RUNNING`).
-7. Worker executes action (email action currently simulated by logs).
-8. Worker marks `SUCCESS` or `FAILED`.
-9. Dashboard/API show tenant-scoped workflow and execution data.
+1. A webhook is received on `/webhooks/{tenantId}/{webhookPath}`.
+2. The system loads workflows only for that tenant and webhook path.
+3. Matching workflows are sent into the Integration channel.
+4. A new execution is saved as `QUEUED`.
+5. Dispatch publishes the job to Redis; if publish fails, local async execution is used.
+6. Worker moves state atomically from `QUEUED` to `RUNNING`.
+7. Action logic is executed (email action is currently simulated via logs).
+8. Execution is finalized as `SUCCESS` or `FAILED`.
+9. Dashboard and API expose recent tenant-scoped status.
 
-## Built-in frontend (Thymeleaf)
+## Frontend (Thymeleaf)
 
-- `GET /dashboard`: tenant-scoped health and execution overview.
-- `GET /dashboard/workflows/new`: create workflow form.
-- `POST /dashboard/workflows`: creates workflow in current tenant context.
+- `GET /dashboard`: tenant overview with workflow and execution signals
+- `GET /dashboard/workflows/new`: workflow creation form
+- `POST /dashboard/workflows`: validated workflow creation in current tenant context
 
-The UI is intentionally lightweight and operationally focused.
+The UI is intentionally minimal so the project remains centered on backend correctness and system behavior.
 
-## Security baseline
+## Security baseline (Option A)
 
-- JWT resource-server protection for `/api/**` and `/dashboard/**`.
-- Tenant is resolved from JWT claim `tenant_id` for protected routes.
-- Tenant header fallback is only trusted on `/webhooks/**` paths.
-- Optional webhook secret protects public webhook endpoints from anonymous abuse.
+- `/api/**` and `/dashboard/**` are JWT-protected (resource server mode)
+- Tenant context for protected routes comes from JWT claim `tenant_id`
+- Header-based tenant fallback is accepted only for `/webhooks/**`
+- Public webhooks can be guarded with optional shared secret `X-Webhook-Secret`
 
-## Problem-solving highlights
+This baseline is intentionally pragmatic: simple to operate, easy to explain in interviews, and ready for stronger controls later (signatures, replay protection, rate limits).
 
-### 1) Concurrency race control
+## Engineering decisions that matter
 
-**Problem**
-- Duplicate deliveries or parallel workers can process one execution multiple times.
+### Concurrency control
 
-**Solution**
-- Status transitions use atomic SQL update with expected-state checks.
-- Worker proceeds only when `markRunning` succeeds.
-- Duplicate deliveries are safely ignored (`skip_duplicate`).
+Duplicate delivery and parallel workers are expected in event-driven systems. Instead of lock-heavy coordination, execution updates are performed with expected-state SQL transitions. A worker can continue only if `QUEUED -> RUNNING` succeeds, which naturally drops duplicate work without global locks.
 
-**Impact**
-- Prevents double processing without global locks.
-- Maintains throughput under parallel workload.
+### Tenant isolation in mixed sync/async flow
 
-### 2) Tenant isolation across sync + async paths
+Tenant context is derived at request entry, then propagated into async execution using task decoration. Repositories are tenant-scoped so reads and writes stay local to one tenant boundary, including dashboard queries.
 
-**Problem**
-- Tenant context can be lost or mixed in async execution paths.
+### Reliability during Redis issues
 
-**Solution**
-- Tenant context is extracted by filter and propagated through async task decorator.
-- Data access is tenant-scoped by repository methods.
-- Dashboard/API only expose tenant-local datasets.
+Redis is used as primary dispatch transport. If publish fails, dispatch immediately falls back to local async processing. This keeps automation alive during partial outages while preserving visibility through structured logs and counters.
 
-**Impact**
-- Reduces cross-tenant leakage risk.
-- Keeps isolation model understandable and auditable.
+### Backpressure at ingestion edge
 
-### 3) Reliability under partial infrastructure failure
+Fan-out per webhook is capped by configuration (`max-fan-out-per-trigger`). This avoids pathological bursts where one trigger creates too many worker tasks and destabilizes the service.
 
-**Problem**
-- Redis outage can break dispatch and stop automation.
+## Configuration reference
 
-**Solution**
-- Primary dispatch through Redis Pub/Sub.
-- Immediate fallback to local async worker on publish error.
-- Structured logs + counters for visibility.
+- `app.security.jwt-secret`: HMAC key for JWT decoding
+- `app.security.webhook-secret`: optional secret for webhook endpoint protection
+- `app.dispatch.redis-enabled`: toggle Redis transport
+- `app.dispatch.redis-topic`: Redis Pub/Sub topic name
+- `app.dispatch.max-fan-out-per-trigger`: fan-out guardrail for burst protection
 
-**Impact**
-- Automation remains functional during Redis incidents.
-- Faster incident triage from observable fallback signals.
-
-### 4) Backpressure and fan-out safety
-
-**Problem**
-- Single webhook can fan out to too many workflows and overload workers.
-
-**Solution**
-- `max-fan-out-per-trigger` cap at ingestion time.
-- Truncation is explicit and logged.
-
-**Impact**
-- Better resource protection during bursts.
-- Predictable degradation behavior.
-
-## Local run
+## Run and test
 
 ```powershell
 docker compose up -d
@@ -106,22 +77,6 @@ $env:WEBHOOK_SECRET="local-webhook-secret"
 .\mvnw.cmd spring-boot:run
 ```
 
-## Run tests
-
 ```powershell
 .\mvnw.cmd test
 ```
-
-## Key configuration
-
-- `app.security.jwt-secret`: HMAC secret for JWT decoding.
-- `app.security.webhook-secret`: optional shared secret for webhook ingestion.
-- `app.dispatch.redis-enabled`: enable/disable Redis dispatch.
-- `app.dispatch.max-fan-out-per-trigger`: protect worker pool during bursts.
-
-## Suggested next steps
-
-- Replace simulated email action with real SMTP/provider adapter.
-- Add retries + DLQ (Redis Streams) for stronger durability.
-- Add webhook signature verification and replay protection.
-- Add tenant-level rate limits and idempotency keys.
